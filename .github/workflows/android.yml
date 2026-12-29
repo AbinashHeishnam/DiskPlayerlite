@@ -4,44 +4,63 @@ name: Build DiskPlayerlite APK
 on:
   workflow_dispatch:
   push:
-    branches: [main]
+    branches:
+      - main
 
 jobs:
   build:
+    name: Build Android APK
     runs-on: ubuntu-latest
 
     steps:
+      # 1. Download repository
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Java 17
+      # 2. Install Java 17
+      - name: Setup Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
+      # 3. Install Gradle 8.9
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.9'
 
+      # 4. Setup Android SDK (no obsolete tools package)
       - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
+        uses: android-actions/setup-android@v4
+        with:
+          packages: ''
 
-      - name: Install Android SDK packages
+      # 5. Install required Android SDK packages
+      - name: Install SDK packages
         run: |
-          sdkmanager "platforms;android-35" \
-                     "build-tools;35.0.0"
+          sdkmanager --install \
+            "platform-tools" \
+            "platforms;android-35" \
+            "build-tools;35.0.0"
 
+      # 6. Extract uploaded project ZIP
       - name: Extract Android project
         run: |
-          unzip -q DiskPlayerlite-AndroidStudio.zip
+          test -f DiskPlayerlite-AndroidStudio.zip
+          unzip -q DiskPlayerlite-AndroidStudio.zip -d .
+          test -f DiskPlayerlite/app/build.gradle.kts
+          echo "Project extracted successfully"
 
-      - name: Compile APK
+      # 7. Build APK
+      - name: Build DiskPlayerlite APK
         run: |
-          gradle -p DiskPlayerlite assembleDebug
+          gradle --no-daemon \
+            -p DiskPlayerlite \
+            assembleDebug
 
-      - name: Save APK
+      # 8. Upload APK
+      - name: Upload APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: DiskPlayerlite-APK
